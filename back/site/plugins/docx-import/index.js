@@ -71,7 +71,7 @@ function parseArticle(html) {
       abstract: info.Abstract || '',
       context: info.Context || '',
       tags: info.Tags || '',
-      suggestion: `${author}. ${new Date().getFullYear()}. ${title}. Cologne: rrrreflect.`,
+      suggestion: '', // filled on save once a category is set (index.php)
       doi: '',
       license: 'Creative Commons license (CC BY 4.0)',
       literature

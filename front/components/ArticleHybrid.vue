@@ -6,11 +6,11 @@
         <div class="left side" />
         <div class="mid">
           <ArticleGallery v-if="b.type === 'gallery'" :images="b.content.images" :type="b.content.type" />
-          <div v-if="b.type === 'text'" v-html="b.content.text" />
+          <div v-if="b.type === 'text'" v-html="refIds(b.content.text)" />
           <div v-if="b.type === 'heading'">
             <h2 v-html="b.content.text" />
           </div>
-          <blockquote v-if="b.type === 'quote'" v-html="b.content.text"></blockquote>
+          <blockquote v-if="b.type === 'quote'" v-html="refIds(b.content.text)"></blockquote>
           <figure v-if="b.type === 'image'">
             <img :src="b.content.image[0].url" />
             <figcaption>
@@ -58,7 +58,34 @@ export default {
       literature: []
     }
   },
+  mounted() {
+    this.$nextTick(this.fitSideNotes)
+    window.addEventListener('resize', this.fitSideNotes)
+    // images change the room next to them once they load
+    this.$el.addEventListener('load', this.fitSideNotes, true)
+  },
+  beforeUnmount() {
+    window.removeEventListener('resize', this.fitSideNotes)
+  },
   methods: {
+    // side notes longer than their text push the next block down, leaving a gap; images never
+    // have notes of their own, so let the notes run on next to the images that follow instead
+    fitSideNotes() {
+      const blocks = [...this.$el.querySelectorAll('article > .block')]
+      blocks.forEach((block, i) => {
+        const side = block.querySelector('.right.side')
+        const notes = side.firstElementChild
+        if (!notes) return
+        side.style.marginBottom = ''
+        let room = 0
+        for (const next of blocks.slice(i + 1)) {
+          if (!next.classList.contains('image')) break
+          room += next.offsetHeight
+        }
+        const overflow = notes.getBoundingClientRect().bottom - block.querySelector('.mid').lastElementChild.getBoundingClientRect().bottom
+        if (room && overflow > 0) side.style.marginBottom = `-${Math.min(overflow, room)}px`
+      })
+    },
     parseLiterature(string) {
       const div = document.createElement('DIV')
       div.innerHTML = string
@@ -88,6 +115,10 @@ export default {
       } else {
         return []
       }
+    },
+    // the ↑ in the references links back to #footnote-ref-N, but the Panel's text editor drops that id
+    refIds(html) {
+      return html.replace(/<a href="#((?:foot|end)note)-(\d+)"/g, '<a id="$1-ref-$2" href="#$1-$2"')
     },
     getFigNo(block) {
       const images = this.article.text.filter((b) => b.type === 'image')
@@ -201,6 +232,11 @@ article {
   animation: blend-in 1s;
   overflow: hidden;
   transition: all 1s ease-in-out;
+}
+
+/* the notes of the text above may run on here; keep them clickable */
+.block.image .side {
+  pointer-events: none;
 }
 
 .side-literature:hover {

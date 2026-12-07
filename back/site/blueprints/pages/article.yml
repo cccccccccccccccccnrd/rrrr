@@ -2,6 +2,15 @@ title: Article
 
 icon: 📖
 
+# "Open" goes to the article on the website (the Panel's own preview view can't show the headless frontend)
+options:
+  preview: "{{ kirby.option('frontUrl', 'https://rrrreflect.org') }}/articles/{{ page.slug }}"
+buttons:
+  - open
+  - '-'
+  - settings
+  - status
+
 status:
   draft:
     label: Draft
