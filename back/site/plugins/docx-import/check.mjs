@@ -36,4 +36,10 @@ assert.match(check(good + '<p><strong>Fake heading</strong></p>', ['fig-01.jpg']
 assert.deepEqual(check(good.replace('"Cap"', '“Cap”'), ['fig-01.jpg']).errors, []) // Word's curly quotes
 // footnotes stay out of the body checks
 assert.deepEqual(check(good + '<ol><li id="footnote-1"><p>Note</p></li></ol>', ['fig-01.jpg']).errors, [])
+// several image lines in one paragraph are a gallery, a YouTube link is a video
+const gallery = good + '<p>![A](fig-02.jpg "Two")<br />![B](fig-03.jpg “Three”)</p><p>![Trailer](https://www.youtube.com/watch?v=J7339fEwXoU "Video")</p>'
+assert.deepEqual(check(gallery, ['fig-01.jpg', 'fig-02.jpg', 'fig-03.jpg']).errors, [])
+assert.deepEqual(parseArticle(gallery).galleries, [['fig-02.jpg', 'fig-03.jpg']])
+assert.equal((parseArticle(gallery).html.match(/<figure>/g) || []).length, 4)
+assert.match(errs(good + '<p>![A](https://example.org/a.jpg "Web")</p>'), /web address/)
 console.log('ok')

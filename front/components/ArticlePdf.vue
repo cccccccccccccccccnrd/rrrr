@@ -25,11 +25,21 @@
             </figcaption>
           </figure>
           <!-- <ArticleGallery v-if="b.type === 'gallery'" :images="b.content.images" :type="b.content.type" /> -->
-          <figure v-if="b.type === 'gallery' && b.content.images?.length">
-            <img :src="b.content.images[0].url" />
+          <template v-if="b.type === 'gallery'">
+            <figure v-for="image in b.content.images" :key="image.id">
+              <img :src="image.url" />
+              <figcaption>
+                <span class="sans-serif-uppercase !mr-2">FIG {{ getFigNo(image) }}</span>
+                <span v-html="urling(image.content?.caption)"></span>
+              </figcaption>
+            </figure>
+          </template>
+          <!-- a video can't play on paper: its preview image and the link -->
+          <figure v-if="b.type === 'video'">
+            <img v-if="youtubeId(b.content.url)" :src="`https://i.ytimg.com/vi/${youtubeId(b.content.url)}/hqdefault.jpg`" />
             <figcaption>
-              <span class="sans-serif-uppercase !mr-2">FIG {{ getGalleryFigNo(b) }}</span>
-              <span v-html="urling(b.content.images[0].content?.caption || '')"></span>
+              <span class="sans-serif-uppercase !mr-2">Video</span>
+              <span v-html="urling([b.content.caption, b.content.url].filter(Boolean).join(' '))"></span>
             </figcaption>
           </figure>
         </div>
@@ -68,24 +78,17 @@ export default {
       }
     }
   },
+  computed: {
+    figNos() {
+      return figureNumbers(this.article.text)
+    }
+  },
   methods: {
-    getFigNo(block) {
-      const images = this.article.text.filter((b) => b.type === 'image')
-      const index = images.indexOf(block)
-      return index + 1
+    getFigNo(image) {
+      return this.figNos.get(image)
     },
-    getGalleryFigNo(block) {
-      const match = block.content.images[0]?.filename?.match(/\d+/)
-      return match ? Number(match[0]) : '?'
-    },
-    urling(string) {
-      return string.replace(
-        new RegExp(
-          /(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*))/gi
-        ),
-        "<a href='$1' target='_blank'>$1</a>"
-      )
-    },
+    youtubeId,
+    urling,
     addParagraphIds(html, blockIndex) {
       let pIndex = 0
       return html.replace(/<p([^>]*)>/gi, (match, attrs) => {

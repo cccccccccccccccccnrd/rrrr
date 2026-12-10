@@ -5,7 +5,7 @@
         <figure>
           <img class="gallery-img" :src="image.url" />
           <figcaption>
-            <span class="sans-serif-uppercase mr-1">FIG {{ getFigNo(image) }}</span>
+            <span class="sans-serif-uppercase mr-1">FIG {{ start + i }}</span>
             <span v-html="urling(image.content.caption)"></span>
           </figcaption>
         </figure>
@@ -27,7 +27,8 @@ export default {
   },
   props: {
     images: Array,
-    type: String
+    type: String,
+    start: { type: Number, default: 1 }
   },
   data() {
     return {
@@ -46,18 +47,7 @@ export default {
   },
   mounted() { },
   methods: {
-    getFigNo(image) {
-      const match = image.filename.match(/\d+/)
-      return Number(match[0])
-    },
-    urling(string) {
-      return string.replace(
-        new RegExp(
-          /(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*))/gi
-        ),
-        "<a href='$1' target='_blank'>$1</a>"
-      )
-    }
+    urling
   }
 }
 </script>

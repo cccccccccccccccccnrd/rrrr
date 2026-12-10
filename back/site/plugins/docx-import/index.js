@@ -31,15 +31,24 @@ const plain = (s) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&g
 const INFO_FIELDS = ['Title', 'Author', 'Abstract', 'Context', 'Tags']
 const REQUIRED = ['Title', 'Author', 'Abstract']
 const IMAGE_FORMAT = '![Image description](fig-01.jpg "Caption. © source")'
+// Word auto-curls typed quotes, so “ ” „ count too
+const IMAGE_LINE = /^!\[([^\]]*)\]\(\s*(\S+?)\s+["“„](.*?)["”“]\)$/
+const isVideoUrl = (src) => /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(src)
 
 // Info fields are "Key: value" headings: Heading 2 (template, all older docs) or Heading 6 (former Nuxt importer)
 function parseArticle(html) {
-  // `![alt](file.jpg "caption")` paragraphs become figures, which Kirby turns into image blocks
-  let body = html.replace(
-    // Word auto-curls typed quotes, so “ ” „ count too
-    /<p>!\[([^\]]*)\]\(\s*(\S+?)\s+["“„]((?:(?!<\/p>).)*?)["”“]\)<\/p>/g,
-    (_, alt, src, caption) => `<figure><img src="${attr(src)}" alt="${attr(alt)}"><figcaption>${caption}</figcaption></figure>`
-  )
+  // `![alt](file.jpg "caption")` paragraphs become figures, which Kirby turns into image blocks.
+  // Several image lines in one paragraph (Shift+Enter between them) are a gallery;
+  // a YouTube link instead of a file name is a video (both are built in importArticle).
+  const galleries = []
+  let body = html.replace(/<p>((?:(?!<\/p>).)*?)<\/p>/g, (p, inner) => {
+    const images = inner.split(/<br\s*\/?>/).map((line) => line.trim().match(IMAGE_LINE))
+    if (!images.every(Boolean)) return p
+    if (images.length > 1) galleries.push(images.map((m) => m[2]))
+    return images.map(([, alt, src, caption]) =>
+      `<figure><img src="${attr(src)}" alt="${attr(alt)}"><figcaption>${caption}</figcaption></figure>`
+    ).join('')
+  })
 
   // mammoth appends Word foot/endnotes as one <ol> of li#footnote-N; non-greedy so body lists stay put
   const literature = html.match(/<ol><li id="(?:foot|end)note-.*?<\/ol>/)?.[0] || ''
@@ -63,6 +72,7 @@ function parseArticle(html) {
 
   return {
     info,
+    galleries,
     unknown,
     duplicate,
     meta: {
@@ -123,8 +133,11 @@ function checkArticle({ info, unknown, duplicate, html }, messages, imageNames) 
   if (!plain(html.replace(/<figure>.*?<\/figure>/g, ''))) errors.push('The document has no article text.')
 
   const referenced = [...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1].replace(/&quot;/g, '"')).filter((s) => !s.startsWith('data:'))
+  for (const src of referenced.filter((s) => /^https?:/.test(s) && !isVideoUrl(s))) {
+    errors.push(`"${src}" is a web address. Only YouTube links can be used as videos; images must be files.`)
+  }
   for (const name of referenced) {
-    if (imageNames.includes(name)) continue
+    if (imageNames.includes(name) || /^https?:/.test(name)) continue
     const similar = imageNames.find((n) => n.toLowerCase() === name.toLowerCase())
     errors.push(similar
       ? `Image "${name}" is referenced, but the selected file is called "${similar}". Names must match exactly.`
@@ -208,7 +221,7 @@ panel.plugin('rrrr/docx-import', {
             this.errors = errors
             return null
           }
-          const { meta, html } = parsed
+          const { meta, html, galleries } = parsed
 
           const slug = meta.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
           if (!slug) throw new Error('Could not generate a URL slug from the title.')
@@ -224,7 +237,7 @@ panel.plugin('rrrr/docx-import', {
           const isWebImage = (b) => b?.type === 'image' && b.content?.location === 'web' && b.content?.src
           const uploaded = new Set()
 
-          for (const block of article.content.text.filter(isWebImage)) {
+          for (const block of article.content.text.filter((b) => isWebImage(b) && !isVideoUrl(b.content.src))) {
             const name = block.content.src
             const file = images.find((f) => f.name === name)
             if (!file) {
@@ -242,22 +255,41 @@ panel.plugin('rrrr/docx-import', {
             }
           }
 
-          if (uploaded.size) {
-            const text = article.content.text.map((block) =>
-              isWebImage(block) && uploaded.has(block.content.src)
-                ? {
-                    ...block,
-                    content: {
-                      location: 'kirby',
-                      image: [{ id: `${article.id}/${block.content.src}` }],
-                      alt: block.content.alt || '',
-                      caption: block.content.caption || ''
-                    }
-                  }
-                : block
-            )
-            await this.api(`pages/${apiId}`, 'PATCH', { text })
+          const text = []
+          for (const block of article.content.text) {
+            if (!isWebImage(block)) {
+              text.push(block)
+            } else if (isVideoUrl(block.content.src)) {
+              text.push({ ...block, type: 'video', content: { location: 'web', url: block.content.src, caption: block.content.caption || '' } })
+            } else if (!uploaded.has(block.content.src)) {
+              text.push(block)
+            } else if (galleries.some((g) => g.includes(block.content.src))) {
+              // a gallery shows each image's own caption, which lives on the file
+              const gallery = galleries.find((g) => g.includes(block.content.src))
+              const previous = text.at(-1)
+              if (previous?.type === 'gallery' && previous.gallery === gallery) previous.content.images.push(block.content.src)
+              else text.push({ id: block.id, type: 'gallery', gallery, content: { images: [block.content.src] } })
+              await this.api(`pages/${apiId}/files/${encodeURIComponent(block.content.src)}`, 'PATCH', {
+                alt: block.content.alt || '',
+                caption: block.content.caption || ''
+              })
+            } else {
+              text.push({
+                ...block,
+                content: {
+                  location: 'kirby',
+                  image: [{ id: `${article.id}/${block.content.src}` }],
+                  alt: block.content.alt || '',
+                  caption: block.content.caption || ''
+                }
+              })
+            }
           }
+          for (const block of text.filter((b) => b.type === 'gallery')) {
+            delete block.gallery
+            block.content.images = block.content.images.map((name) => ({ id: `${article.id}/${name}` }))
+          }
+          await this.api(`pages/${apiId}`, 'PATCH', { text })
 
           return { title: meta.title, link: `/pages/${apiId}` }
         }

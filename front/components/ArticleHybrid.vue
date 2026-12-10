@@ -5,7 +5,8 @@
       <div v-for="(b, bi) in article.text" :key="`block-${bi}`" :class="b.type" class="block">
         <div class="left side" />
         <div class="mid">
-          <ArticleGallery v-if="b.type === 'gallery'" :images="b.content.images" :type="b.content.type" />
+          <ArticleGallery v-if="b.type === 'gallery'" :images="b.content.images" :type="b.content.type"
+            :start="figNos.get(b.content.images[0])" />
           <div v-if="b.type === 'text'" v-html="refIds(b.content.text)" />
           <div v-if="b.type === 'heading'">
             <h2 v-html="b.content.text" />
@@ -16,6 +17,16 @@
             <figcaption>
               <span class="sans-serif-uppercase mr-2">FIG {{ getFigNo(b) }} </span>
               <span v-html="urling(b.content.caption)"></span>
+            </figcaption>
+          </figure>
+          <figure v-if="b.type === 'video'">
+            <iframe v-if="youtubeId(b.content.url)" class="video"
+              :src="`https://www.youtube-nocookie.com/embed/${youtubeId(b.content.url)}`" allowfullscreen
+              allow="autoplay; encrypted-media; picture-in-picture" />
+            <video v-else-if="b.content.video?.[0]" class="video" :src="b.content.video[0].url" controls />
+            <figcaption>
+              <span class="sans-serif-uppercase mr-2">Video</span>
+              <span v-html="urling(b.content.caption || b.content.url)"></span>
             </figcaption>
           </figure>
         </div>
@@ -56,6 +67,11 @@ export default {
   data() {
     return {
       literature: []
+    }
+  },
+  computed: {
+    figNos() {
+      return figureNumbers(this.article.text)
     }
   },
   mounted() {
@@ -121,18 +137,10 @@ export default {
       return html.replace(/<a href="#((?:foot|end)note)-(\d+)"/g, '<a id="$1-ref-$2" href="#$1-$2"')
     },
     getFigNo(block) {
-      const images = this.article.text.filter((b) => b.type === 'image')
-      const index = images.indexOf(block)
-      return index + 1
+      return this.figNos.get(block)
     },
-    urling(string) {
-      return string.replace(
-        new RegExp(
-          /(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*))/gi
-        ),
-        "<a href='$1' target='_blank'>$1</a>"
-      )
-    }
+    urling,
+    youtubeId,
   }
 }
 </script>
@@ -149,8 +157,13 @@ article {
   flex-flow: column nowrap;
 }
 
-:deep(article img:not(.gallery-img)) {
+:deep(article img:not(.gallery-img)),
+.video {
   width: 100%;
+}
+
+.video {
+  aspect-ratio: 16 / 9;
 }
 
 :deep(article figcaption) {
