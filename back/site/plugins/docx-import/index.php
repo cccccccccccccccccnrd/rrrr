@@ -22,6 +22,9 @@ Kirby::plugin('rrrr/docx-import', [
       if ($suggestion = citationSuggestion($newPage)) $newPage->update(['suggestion' => $suggestion]);
     }
   ],
+  'pageMethods' => [
+    'citationSuggestion' => fn () => citationSuggestion($this)
+  ],
   'sections' => [
     'docximport' => [
       'toArray' => fn () => [

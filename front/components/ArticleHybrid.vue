@@ -102,35 +102,30 @@ export default {
         if (room && overflow > 0) side.style.marginBottom = `-${Math.min(overflow, room)}px`
       })
     },
+    // the references as HTML, so links in them still work next to the text; without the ↑ back
+    // to the text, which is right beside the note anyway
     parseLiterature(string) {
       const div = document.createElement('DIV')
       div.innerHTML = string
-      return [...div.querySelectorAll('li')].map((e) => e.innerText)
+      return [...div.querySelectorAll('li')].map((li) => {
+        li.querySelectorAll('a').forEach((a) => a.textContent.trim() === '↑' && a.remove())
+        return urling(li.innerHTML.replace(/<\/?p>/g, '').trim())
+      })
     },
+    // the number links to the reference; the whole note used to be one link, so links in it were lost
     getLiterature(block) {
-      if (process.client) {
-        const literature = this.parseLiterature(this.article.literature)
-        const div = document.createElement('DIV')
-        div.innerHTML = block.content.text
-        return new Set(
-          [...div.querySelectorAll('sup')]
-            .filter((e) => e.innerText.match(/\d+/))
-            .map((e) => e.innerText.match(/\d+/)[0])
-            .map((n) => {
-              if (this.article.references) {
-                return `<span class="sans-serif-uppercase" id="sn${n}">${n}.</span> <a href="#fn">${
-                  literature[n - 1]
-                }</a>`
-              } else {
-                return `<span class="sans-serif-uppercase" id="sn${n}">${n}.</span> <a href="#fn${n}">${
-                  literature[n - 1]
-                }</a>`
-              }
-            })
-        )
-      } else {
-        return []
+      if (!process.client) return []
+      const literature = this.parseLiterature(this.article.literature)
+      const div = document.createElement('DIV')
+      div.innerHTML = block.content.text
+      const notes = new Map()
+      for (const sup of div.querySelectorAll('sup')) {
+        const n = sup.innerText.match(/\d+/)?.[0]
+        if (!n || notes.has(n)) continue
+        const href = this.article.references ? '#fn' : sup.querySelector('a')?.getAttribute('href') || '#fn'
+        notes.set(n, `<a class="sans-serif-uppercase" id="sn${n}" href="${href}">${n}.</a> ${literature[n - 1]}`)
       }
+      return [...notes.values()]
     },
     // the ↑ in the references links back to #footnote-ref-N, but the Panel's text editor drops that id
     refIds(html) {
@@ -158,11 +153,12 @@ article {
 }
 
 :deep(article img:not(.gallery-img)),
-.video {
+figure .video {
   width: 100%;
 }
 
-.video {
+/* the video block itself also has the class video */
+figure .video {
   aspect-ratio: 16 / 9;
 }
 
@@ -188,7 +184,8 @@ article {
 }
 
 :deep(li a),
-:deep(figcaption a) {
+:deep(figcaption a),
+:deep(.side-literature a:not([id])) {
   border-bottom: 1px dotted;
 }
 

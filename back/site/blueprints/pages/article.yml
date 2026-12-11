@@ -65,6 +65,8 @@ columns:
           suggestion:
             label: Citation Suggestion
             type: text
+            # the Panel doesn't reload after saving, so show what the save hook writes in here
+            placeholder: "{{ page.citationSuggestion }}"
           license:
             type: text
           download:
