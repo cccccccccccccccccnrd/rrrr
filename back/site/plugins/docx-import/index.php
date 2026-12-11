@@ -6,7 +6,7 @@ use Kirby\Cms\Page;
 // The volume and year come from the category title ("Volume 3 (2026)").
 function citationSuggestion(Page $page): string
 {
-  $category = $page->site()->findPageOrDraft($page->category()->value()); // toPage() skips drafts, and new volumes are drafts
+  $category = $page->site()->draft($page->category()->value()); // toPage() skips drafts, and new volumes are drafts; draft() finds both
   if (!$category) return '';
   $volume = trim(preg_replace('/\(\d{4}\)/', '', $category->title()->value()));
   preg_match('/\d{4}/', $category->title()->value(), $year);
