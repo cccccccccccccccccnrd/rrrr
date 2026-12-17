@@ -1,0 +1,25 @@
+title: Imprint
+
+icon: document
+
+# shown at rrrreflect.org/imprint, linked from the About overlay
+status:
+  draft: true
+  unlisted: true
+
+options:
+  # "Open" goes to the page on the website
+  preview: "{{ kirby.option('frontUrl', 'https://rrrreflect.org') }}/imprint"
+  changeSlug: false
+  changeTemplate: false
+  delete: false
+
+buttons:
+  - open
+  - '-'
+  - settings
+  - status
+
+fields:
+  text:
+    type: writer

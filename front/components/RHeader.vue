@@ -65,7 +65,7 @@
             <div v-html="c.pages.about.development"></div>
           </div>
           <div class="text-sm flex justify-between">
-            <p><a href="https://kisd.de/en/imprint/" target="_blank">Imprint</a></p>
+            <p><NuxtLink to="/imprint" @click="overlay = false">Imprint</NuxtLink></p>
             <p>
               ty ~ <a href="https://getkirby.com/" target="_blank">Kirby</a>,
               <a href="https://abcdinamo.com/" target="_blank">DINAMO</a>

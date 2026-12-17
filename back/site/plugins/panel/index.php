@@ -36,10 +36,11 @@ Kirby::plugin('rrrr/panel', [
 				'columns' => [
 					['width' => '2/2', 'sections' => ['import' => ['type' => 'docximport']] + $volumes],
 					['width' => '1/2', 'sections' => ['categories' => 'sections/categories']],
+					// no new pages here: the website only knows these, a new kind of page needs code there too
 					['width' => '1/2', 'sections' => ['pages' => [
 						'type'      => 'pages',
-						'create'    => 'default',
-						'templates' => ['about', 'home', 'default'],
+						'create'    => false,
+						'templates' => ['about', 'imprint'],
 					]]],
 				],
 			];

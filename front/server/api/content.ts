@@ -4,6 +4,7 @@ import { request, isAdmin } from '../utils'
 
 export default defineEventHandler(async event => {
   const about = await load('about')
+  const imprint = await load('imprint')
   // drafts only for logged-in admins (pdf editor); the public gets listed + unlisted
   const articles = await load(isAdmin(event) ? 'articlesAndDrafts' : 'articles')
   const authors = await load('authors')
@@ -11,6 +12,7 @@ export default defineEventHandler(async event => {
 
   return {
     about,
+    imprint,
     articles,
     authors,
     categories: categories.map(c => ({
@@ -25,6 +27,10 @@ async function load(id: string) {
     case 'about': {
       const response = await request('pages/about')
       return response.content
+    }
+    case 'imprint': {
+      const response = await request('pages/imprint')
+      return response?.content
     }
     case 'articles':
     case 'articlesAndDrafts': {
